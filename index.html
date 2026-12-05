@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Duck Clicker</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A6%86%3C/text%3E%3C/svg%3E">
+<style>
+:root{--pond:#1ea9e1;--ink:#06283f;--card:#fff;--line:#0e94cd;--accent:#0b6fa4}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--pond);color:var(--ink);font:16px/1.4 "Trebuchet MS","Segoe UI",system-ui,sans-serif;
+  display:flex;justify-content:center;align-items:center;padding:16px;overflow-x:hidden}
+
+/* game */
+.stage{width:100%;max-width:460px;text-align:center;user-select:none;-webkit-user-select:none}
+h1{margin:0 0 4px;font-size:1.6rem}
+.count{font-size:3rem;font-weight:800;line-height:1}
+.rate{opacity:.75;margin-bottom:8px}
+#duck{width:240px;height:240px;border:0;background:none;cursor:pointer;padding:0;transition:transform .08s}
+#duck img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated;display:block}
+#duck:active{transform:scale(.92) rotate(-4deg)}
+#duck:focus-visible{outline:3px solid var(--ink);outline-offset:6px;border-radius:50%}
+#pop{position:relative;height:0}
+.plus{position:absolute;font-weight:800;color:#fff;text-shadow:0 1px 0 var(--line);pointer-events:none;animation:up .8s ease-out forwards}
+@keyframes up{to{transform:translateY(-70px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.plus{animation:none;opacity:0}}
+
+/* buttons, name, reset */
+.open{margin-top:14px;font:inherit;font-weight:800;font-size:1.1rem;padding:10px 26px;border-radius:12px;border:2px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 4px 0 var(--ink)}
+.open:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.open:focus-visible,.close:focus-visible,.tab:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.name{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:10;width:min(44vw,220px);text-align:center;font:inherit;font-weight:800;font-size:1.1rem;color:var(--ink);background:rgba(255,255,255,.55);border:2px solid var(--ink);border-radius:12px;padding:6px 10px}
+.name::placeholder{color:var(--ink);opacity:.5}
+.name:focus{background:#fff;outline:3px solid var(--ink);outline-offset:2px}
+.reset{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));right:12px;z-index:10;display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;cursor:pointer;font:inherit;padding:4px}
+.reset .x{width:40px;height:40px;border-radius:10px;background:#e5252a;color:#fff;border:2px solid #7a0d10;box-shadow:0 3px 0 #7a0d10;font-size:1.4rem;font-weight:800;line-height:36px;text-align:center}
+.reset:active .x{transform:translateY(2px);box-shadow:0 1px 0 #7a0d10}
+.reset .lbl{font-size:.7rem;font-weight:800;letter-spacing:.5px}
+.reset:focus-visible{outline:3px solid var(--ink);border-radius:10px}
+
+/* shop */
+.overlay{position:fixed;inset:0;background:rgba(6,40,63,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:20}
+.shop{width:100%;max-width:400px;max-height:85vh;overflow:auto;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:14px}
+.head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.head h2{margin:0;font-size:1.1rem}
+.close{border:0;background:none;font-size:1.6rem;line-height:1;cursor:pointer;color:var(--ink);padding:4px 8px}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tab{flex:1;font:inherit;font-weight:700;padding:8px;border-radius:10px;border:2px solid var(--line);background:#e8f6fd;color:var(--ink);cursor:pointer}
+.tab[aria-selected="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.item,.skin{display:flex;align-items:center;gap:12px;width:100%;text-align:left;font:inherit;background:#e8f6fd;color:var(--ink);border:2px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:8px;cursor:pointer}
+.item{justify-content:space-between}
+.item:disabled,.skin:disabled{opacity:.45;cursor:not-allowed}
+.item:not(:disabled):hover,.skin:not(:disabled):hover{border-color:var(--ink)}
+.item:focus-visible,.skin:focus-visible{outline:3px solid var(--ink)}
+.skin[aria-pressed="true"]{border-color:var(--ink);background:#bfe6f7}
+.item b,.skin b{display:block}
+.item small,.skin small{opacity:.8}
+.owned{font-weight:800;font-size:1.2rem}
+.skin img{width:48px;height:48px;object-fit:contain;image-rendering:pixelated;background:var(--pond);border-radius:8px;padding:4px}
+</style>
+</head>
+<body>
+<input class="name" id="name" type="text" maxlength="16" spellcheck="false" autocomplete="off"
+  placeholder="Your name" aria-label="Username (press Enter to save)" title="Click to change your name, press Enter to save">
+
+<button class="reset" id="reset" aria-label="Reset game">
+  <span class="x" aria-hidden="true">&#10005;</span><span class="lbl" id="resetLbl">RESET</span>
+</button>
+
+<main class="stage">
+  <h1>Duck Clicker</h1>
+  <div class="count"><span id="n">0</span></div>
+  <div class="rate"><span id="r">0</span> ducks per second</div>
+  <button id="duck" aria-label="Click the duck"><img alt="" draggable="false"></button>
+  <div id="pop"></div>
+  <button class="open" id="shopBtn">Open shop</button>
+</main>
+
+<div class="overlay" id="overlay" hidden>
+  <section class="shop" role="dialog" aria-modal="true" aria-labelledby="shopTitle">
+    <div class="head"><h2 id="shopTitle">Pond shop</h2><button class="close" id="closeShop" aria-label="Close shop">&times;</button></div>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" id="tab-up" aria-selected="true">Upgrades</button>
+      <button class="tab" role="tab" id="tab-sk" aria-selected="false">Skins</button>
+    </div>
+    <div id="items"></div>
+    <div id="skins" hidden></div>
+  </section>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const KEY = "duck-clicker-save";
+
+/* ---------- data ---------- */
+const UPGRADES = [
+  {id:"click", name:"Stronger quack", desc:"+1 duck per click", base:15,    grow:1.5,  click:1},
+  {id:"egg",   name:"Egg",            desc:"+0.2 ducks/sec",    base:25,    grow:1.15, cps:0.2},
+  {id:"nest",  name:"Nest",           desc:"+1 duck/sec",       base:120,   grow:1.15, cps:1},
+  {id:"pond",  name:"Pond",           desc:"+6 ducks/sec",      base:700,   grow:1.15, cps:6},
+  {id:"farm",  name:"Duck farm",      desc:"+30 ducks/sec",     base:4000,  grow:1.15, cps:30},
+  {id:"army",  name:"Duck army",      desc:"+150 ducks/sec",    base:25000, grow:1.15, cps:150}
+];
+
+// Pixel art drawn from text: each letter is one pixel (see "pal" for the colours)
+const SKINS = [
+  {id:"rubber", name:"Rubber duck", price:0,
+   pal:{Y:"#f6d700", O:"#ed7d22", K:"#000000", S:"#0e94cd"},
+   rows:[
+    "...YYY.....",
+    "..YYYYY....",
+    "..YYKYY....",
+    ".OOYYYY..Y.",
+    "...YYY...YY",
+    "..YYYYYYYYY",
+    ".YYYYYYYYYY",
+    ".YYYYYYYYYY",
+    ".YYYYYYYYYY",
+    "SYYYYYYYYYS",
+    ".SYYYYYYYS.",
+    "..SSSSSSS.."]},
+  {id:"mallard", name:"Mallard rubber duck", price:200,
+   pal:{G:"#54aa46", W:"#eeeee8", B:"#78593f", T:"#c0b2a2", R:"#a8988a", O:"#eca62a", K:"#000000", S:"#0e94cd"},
+   rows:[
+    "...GGG.....",
+    "..GGGGG....",
+    "..GGKGG....",
+    ".OOGGGG..R.",
+    "...WWW...RR",
+    "..BBBBBBBRR",
+    ".BBBBTTTTTT",
+    ".BBBBTTTTTT",
+    ".BBBBTTTTTT",
+    "SBBBBTTTTTS",
+    ".SBBBTTTTS.",
+    "..SSSSSSS.."]}
+];
+function spriteURL(sk){
+  const c = document.createElement("canvas");
+  c.width = sk.rows[0].length; c.height = sk.rows.length;
+  const g = c.getContext("2d");
+  sk.rows.forEach((row, y) => [...row].forEach((ch, x) => {
+    if (sk.pal[ch]) { g.fillStyle = sk.pal[ch]; g.fillRect(x, y, 1, 1); }
+  }));
+  return c.toDataURL();
+}
+SKINS.forEach(k => k.src = spriteURL(k));
+const skinOf = id => SKINS.find(k => k.id === id) || SKINS[0];
+
+/* ---------- save / load ---------- */
+const fresh = () => ({ducks:0, owned:{}, skins:{rubber:true}, skin:"rubber", name:"Quacker"});
+let state = fresh();
+try {
+  const s = JSON.parse(localStorage.getItem(KEY));
+  if (s && typeof s.ducks === "number") state = Object.assign(fresh(), s);
+} catch (e) {}
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+
+/* ---------- maths ---------- */
+const fmt = n => n >= 1e6 ? n.toExponential(2) : n >= 1000 ? Math.floor(n).toLocaleString() : (Math.round(n * 10) / 10).toString();
+const owned = u => state.owned[u.id] || 0;
+const cost = u => Math.ceil(u.base * Math.pow(u.grow, owned(u)));
+const perClick = () => 1 + owned(UPGRADES[0]);
+const perSec = () => UPGRADES.reduce((sum, u) => sum + (u.cps || 0) * owned(u), 0);
+
+/* ---------- shop ---------- */
+function buildShop(){
+  $("items").innerHTML = "";
+  UPGRADES.forEach(u => {
+    const b = document.createElement("button");
+    b.className = "item"; b.id = "u-" + u.id;
+    b.innerHTML = '<span><b>' + u.name + '</b><small>' + u.desc + '</small><br><small class="c"></small></span><span class="owned"></span>';
+    b.onclick = () => {
+      const c = cost(u);
+      if (state.ducks >= c) { state.ducks -= c; state.owned[u.id] = owned(u) + 1; render(); save(); }
+    };
+    $("items").appendChild(b);
+  });
+}
+function buildSkins(){
+  $("skins").innerHTML = "";
+  SKINS.forEach(k => {
+    const b = document.createElement("button");
+    b.className = "skin"; b.id = "s-" + k.id;
+    b.innerHTML = '<img alt="" src="' + k.src + '"><span><b>' + k.name + '</b><small></small></span>';
+    b.onclick = () => {
+      if (state.skins[k.id]) state.skin = k.id;
+      else if (state.ducks >= k.price) { state.ducks -= k.price; state.skins[k.id] = true; state.skin = k.id; }
+      applySkin(); render(); save();
+    };
+    $("skins").appendChild(b);
+  });
+}
+function applySkin(){ $("duck").querySelector("img").src = skinOf(state.skin).src; }
+
+function render(){
+  $("n").textContent = fmt(state.ducks);
+  $("r").textContent = fmt(perSec());
+  UPGRADES.forEach(u => {
+    const b = $("u-" + u.id), c = cost(u);
+    b.disabled = state.ducks < c;
+    b.querySelector(".c").textContent = "Cost: " + fmt(c);
+    b.querySelector(".owned").textContent = owned(u);
+  });
+  SKINS.forEach(k => {
+    const b = $("s-" + k.id), has = !!state.skins[k.id];
+    b.setAttribute("aria-pressed", String(state.skin === k.id));
+    b.disabled = !has && state.ducks < k.price;
+    b.querySelector("small").textContent = state.skin === k.id ? "Equipped" : has ? "Click to equip" : "Cost: " + fmt(k.price);
+  });
+}
+
+function showTab(t){
+  const up = t === "up";
+  $("items").hidden = !up; $("skins").hidden = up;
+  $("tab-up").setAttribute("aria-selected", String(up));
+  $("tab-sk").setAttribute("aria-selected", String(!up));
+}
+function openShop(){ $("overlay").hidden = false; $("closeShop").focus(); }
+function closeShop(){ $("overlay").hidden = true; $("shopBtn").focus(); }
+$("shopBtn").onclick = openShop;
+$("closeShop").onclick = closeShop;
+$("overlay").addEventListener("click", e => { if (e.target === $("overlay")) closeShop(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("overlay").hidden) closeShop(); });
+$("tab-up").onclick = () => showTab("up");
+$("tab-sk").onclick = () => showTab("sk");
+
+/* ---------- clicking ---------- */
+$("duck").addEventListener("click", e => {
+  const g = perClick();
+  state.ducks += g;
+  const p = document.createElement("div");
+  p.className = "plus"; p.textContent = "+" + g;
+  const rect = $("pop").getBoundingClientRect();
+  p.style.left = (e.clientX ? e.clientX - rect.left : rect.width / 2) + "px";
+  p.style.top = "-60px";
+  $("pop").appendChild(p);
+  setTimeout(() => p.remove(), 800);
+  render();
+});
+
+/* ---------- username with a basic swear-word / slur filter (not exhaustive) ---------- */
+const BLOCK_LONG = ["nigger","nigga","faggot","fagot","retard","tranny","wetback","towelhead","raghead","chink","beaner",
+  "fuck","bitch","bastard","asshole","arsehole","jackass","whore","pussy","dickhead","bollocks","bullshit","shithead","shitty","horseshit"];
+const BLOCK_SHORT = ["fag","kike","spic","gook","coon","dyke","paki","tard","trannie",
+  "shit","cunt","dick","cock","piss","ass","arse","crap","twat","wank","slut","tit","tits","prick","wtf","stfu"];
+const NO_COLLAPSE = ["nigger","nigga","pussy","jackass","tranny","asshole"];
+const LEET = {"0":"o","1":"i","3":"e","4":"a","5":"s","7":"t","@":"a","$":"s","!":"i"};
+const squash = t => t.replace(/[0134578@$!]/g, c => LEET[c] || c).replace(/[^a-z]/g, "").replace(/(.)\1{2,}/g, "$1$1");
+const one = t => t.replace(/(.)\1+/g, "$1");
+function isBlocked(name){
+  const lower = name.toLowerCase();
+  const all = squash(lower);
+  if (BLOCK_LONG.some(w => all.includes(w)) || BLOCK_SHORT.includes(all)) return true;
+  const flat = one(all);
+  if (BLOCK_LONG.some(w => !NO_COLLAPSE.includes(w) && flat.includes(one(w)))) return true;
+  return lower.split(/[^a-z0-9@$!]+/).some(tok => BLOCK_SHORT.includes(squash(tok)));
+}
+function commitName(){
+  let v = $("name").value.trim().slice(0, 16);
+  if (!v) v = state.name || "Quacker";
+  else if (isBlocked(v)) v = "#".repeat(v.length);
+  $("name").value = v; state.name = v; save();
+}
+$("name").value = state.name;
+$("name").addEventListener("keydown", e => { if (e.key === "Enter") { commitName(); $("name").blur(); } });
+$("name").addEventListener("blur", commitName);
+
+/* ---------- reset (click twice) ---------- */
+let resetTimer;
+$("reset").onclick = () => {
+  if ($("reset").dataset.sure === "1") {
+    clearTimeout(resetTimer);
+    state = Object.assign(fresh(), {name: state.name});
+    save(); applySkin(); render();
+    $("resetLbl").textContent = "RESET"; $("reset").dataset.sure = "";
+  } else {
+    $("resetLbl").textContent = "SURE?"; $("reset").dataset.sure = "1";
+    resetTimer = setTimeout(() => { $("resetLbl").textContent = "RESET"; $("reset").dataset.sure = ""; }, 3000);
+  }
+};
+
+/* ---------- game loop ---------- */
+let last = performance.now();
+setInterval(() => {
+  const now = performance.now(), dt = (now - last) / 1000; last = now;
+  state.ducks += perSec() * dt;
+  render();
+}, 100);
+setInterval(save, 5000);
+
+buildShop(); buildSkins(); applySkin(); render();
+</script>
+</body>
+</html>
