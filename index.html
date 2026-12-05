@@ -293,5 +293,111 @@ setInterval(save, 5000);
 
 buildShop(); buildSkins(); applySkin(); render();
 </script>
+  <script>
+/* ===== Eggs tab (add-on): paste this just above </body> ===== */
+(function () {
+  const EGGS = [
+    {id:"plain",    name:"Plain egg",    price:50,   secs:30,  reward:75},
+    {id:"speckled", name:"Speckled egg", price:400,  secs:90,  reward:700},
+    {id:"golden",   name:"Golden egg",   price:3000, secs:240, reward:6000}
+  ];
+  const MAX_EGGS = 3;                       // how many eggs fit in the nest at once
+
+  const eggList = () => state.eggs || (state.eggs = []);
+  const eggDef = id => EGGS.find(e => e.id === id);
+  const fmtTime = s => s >= 60 ? Math.floor(s / 60) + "m " + (s % 60) + "s" : s + "s";
+  state.eggs = eggList().filter(e => eggDef(e.id) && typeof e.readyAt === "number");
+
+  /* styles */
+  const css = document.createElement("style");
+  css.textContent = `
+    #eggs .eggh{margin:14px 0 8px;font-size:1rem}
+    .eggrow{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+    .egglabel{flex:0 0 7.5em;font-weight:700;font-size:.9rem}
+    .eggtrack{flex:1;height:10px;border-radius:6px;background:#bfe6f7;overflow:hidden;border:1px solid var(--line)}
+    .eggbar{height:100%;width:0;background:var(--ink)}
+    .eggbtn{font:inherit;font-weight:700;font-size:.85rem;min-width:7em;padding:6px 8px;border-radius:8px;border:2px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer}
+    .eggbtn:disabled{opacity:.5;cursor:default}
+    .eggempty{opacity:.75;font-size:.9rem;margin:0}`;
+  document.head.appendChild(css);
+
+  /* the tab button and its panel */
+  const tab = document.createElement("button");
+  tab.className = "tab"; tab.id = "tab-eggs"; tab.textContent = "Eggs";
+  tab.setAttribute("role", "tab"); tab.setAttribute("aria-selected", "false");
+  tab.onclick = () => showTab("eggs");
+  $("tab-sk").after(tab);
+
+  const panel = document.createElement("div");
+  panel.id = "eggs"; panel.hidden = true;
+  panel.innerHTML = '<div id="eggShop"></div><h3 class="eggh">Nest <span id="eggCount"></span></h3><div id="eggNest"></div>';
+  $("skins").after(panel);
+
+  /* make the tab switcher know about three tabs */
+  showTab = function (t) {
+    $("items").hidden = t !== "up";
+    $("skins").hidden = t !== "sk";
+    $("eggs").hidden  = t !== "eggs";
+    ["up", "sk", "eggs"].forEach(x => $("tab-" + x).setAttribute("aria-selected", String(x === t)));
+  };
+
+  /* buy buttons */
+  EGGS.forEach(e => {
+    const b = document.createElement("button");
+    b.className = "item"; b.id = "egg-" + e.id;
+    b.innerHTML = '<span><b>' + e.name + '</b><small>Hatches in ' + fmtTime(e.secs) + ' for ' + fmt(e.reward) +
+                  ' ducks</small><br><small>Cost: ' + fmt(e.price) + '</small></span>';
+    b.onclick = () => {
+      if (state.ducks < e.price || eggList().length >= MAX_EGGS) return;
+      state.ducks -= e.price;
+      eggList().push({id: e.id, readyAt: Date.now() + e.secs * 1000});
+      save(); render(); tickEggs();
+    };
+    $("eggShop").appendChild(b);
+  });
+
+  /* the nest */
+  let drawnSig = null;
+  function drawNest() {
+    const nest = $("eggNest"); nest.textContent = "";
+    drawnSig = JSON.stringify(eggList());
+    $("eggCount").textContent = "(" + eggList().length + "/" + MAX_EGGS + ")";
+    if (!eggList().length) {
+      const p = document.createElement("p"); p.className = "eggempty";
+      p.textContent = "Your nest is empty. Buy an egg above."; nest.appendChild(p); return;
+    }
+    eggList().forEach((egg, i) => {
+      const row = document.createElement("div"); row.className = "eggrow";
+      const label = document.createElement("span"); label.className = "egglabel"; label.textContent = eggDef(egg.id).name;
+      const track = document.createElement("div"); track.className = "eggtrack";
+      const bar = document.createElement("div"); bar.className = "eggbar"; bar.id = "eggbar-" + i; track.appendChild(bar);
+      const btn = document.createElement("button"); btn.className = "eggbtn"; btn.id = "eggbtn-" + i;
+      btn.onclick = () => collect(i);
+      row.append(label, track, btn); nest.appendChild(row);
+    });
+  }
+  function collect(i) {
+    const egg = eggList()[i];
+    if (!egg || Date.now() < egg.readyAt) return;
+    state.ducks += eggDef(egg.id).reward;
+    eggList().splice(i, 1);
+    save(); render(); tickEggs();
+  }
+  function tickEggs() {
+    if (JSON.stringify(eggList()) !== drawnSig) drawNest();   // also redraws after a game reset
+    const now = Date.now(), full = eggList().length >= MAX_EGGS;
+    EGGS.forEach(e => { $("egg-" + e.id).disabled = full || state.ducks < e.price; });
+    eggList().forEach((egg, i) => {
+      const d = eggDef(egg.id), left = Math.max(0, Math.ceil((egg.readyAt - now) / 1000));
+      $("eggbar-" + i).style.width = Math.min(100, 100 - (left / d.secs) * 100) + "%";
+      const btn = $("eggbtn-" + i);
+      btn.disabled = left > 0;
+      btn.textContent = left > 0 ? fmtTime(left) : "Collect +" + fmt(d.reward);
+    });
+  }
+  drawNest(); tickEggs();
+  setInterval(tickEggs, 250);
+})();
+</script>
 </body>
 </html>
