@@ -1,7 +1,7 @@
 <script>
 /* ===== Eggs tab (add-on): Beaker egg, instant gacha ===== */
 (function () {
-  const EGG_PRICE = 500;
+  const EGG_PRICE = 500;g
 
   // Make a duck picture (body colour, wing colour, orange beak, black eye)
   const duckSVG = (body, wing) => "data:image/svg+xml," + encodeURIComponent(
